@@ -1,0 +1,166 @@
+{
+  "username": "AitAli23",
+  "headerName": "MAROUANE",
+  "fullName": "Marouane AIT ALI",
+  "role": "Computer engineering student, full-stack & AI developer",
+  "location": "Berkane, Morocco",
+  "photo": "avatar.jpg",
+  "avatarEngine": "blend",
+  "avatarCrop": {
+    "left": 950,
+    "top": 763,
+    "width": 1560,
+    "height": 1560
+  },
+  "about": [
+    {
+      "message": "building an AI SOC agent on microservices",
+      "date": "today"
+    },
+    {
+      "message": "learning ML ops: FastAPI, XGBoost, Docker",
+      "date": "this week"
+    },
+    {
+      "message": "shipped a BI & predictive analytics platform",
+      "date": "last month"
+    },
+    {
+      "message": "started computer engineering at ENIAD",
+      "date": "2024"
+    }
+  ],
+  "stack": [
+    {
+      "name": "C#",
+      "icon": null
+    },
+    {
+      "name": ".NET",
+      "icon": "dotnet"
+    },
+    {
+      "name": "Java",
+      "icon": "openjdk"
+    },
+    {
+      "name": "Spring",
+      "icon": "springboot"
+    },
+    {
+      "name": "Python",
+      "icon": "python"
+    },
+    {
+      "name": "FastAPI",
+      "icon": "fastapi"
+    },
+    {
+      "name": "sklearn",
+      "icon": "scikitlearn"
+    },
+    {
+      "name": "Pandas",
+      "icon": "pandas"
+    },
+    {
+      "name": "TypeScript",
+      "icon": "typescript"
+    },
+    {
+      "name": "React",
+      "icon": "react"
+    },
+    {
+      "name": "Next.js",
+      "icon": "nextdotjs"
+    },
+    {
+      "name": "Tailwind",
+      "icon": "tailwindcss"
+    },
+    {
+      "name": "Flutter",
+      "icon": "flutter"
+    },
+    {
+      "name": "Docker",
+      "icon": "docker"
+    },
+    {
+      "name": "SQL Server",
+      "icon": null
+    },
+    {
+      "name": "Git",
+      "icon": "git"
+    }
+  ],
+  "projects": [
+    {
+      "name": "plateforme-decisionnelle-pfa",
+      "url": "https://github.com/AitAli23/plateforme-decisionnelle-pfa",
+      "description": "BI & predictive analytics platform to monitor student performance at ENIAD.",
+      "language": "C#",
+      "tags": [
+        "ASP.NET Core",
+        "React",
+        "ML"
+      ]
+    },
+    {
+      "name": "soc-microservices",
+      "url": "https://github.com/AitAli23?tab=repositories",
+      "description": "AI SOC agent split into microservices: ingest, detect, triage, respond.",
+      "language": "Python",
+      "tags": [
+        "AI agent",
+        "Docker",
+        "Security"
+      ]
+    },
+    {
+      "name": "AITALIPortfolio",
+      "url": "https://aitali-portfolio.vercel.app",
+      "description": "My personal portfolio with 3D scenes, projects and education.",
+      "language": "TypeScript",
+      "tags": [
+        "Next.js",
+        "Three.js",
+        "Tailwind"
+      ]
+    },
+    {
+      "name": "ProjetAgile",
+      "url": "https://github.com/AitAli23/ProjetAgile",
+      "description": "Agile course project: user stories, tests and iterations in Python.",
+      "language": "Python",
+      "tags": [
+        "Agile",
+        "Testing"
+      ]
+    }
+  ],
+  "links": [
+    {
+      "label": "Portfolio",
+      "url": "https://aitali-portfolio.vercel.app",
+      "icon": "vercel"
+    },
+    {
+      "label": "GitHub",
+      "url": "https://github.com/AitAli23",
+      "icon": "github"
+    },
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/marouane-ait-ali-b34b65293",
+      "icon": null
+    },
+    {
+      "label": "Email",
+      "url": "mailto:aitalimarouane@ump.ac.ma",
+      "icon": "gmail"
+    }
+  ]
+}

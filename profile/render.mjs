@@ -367,7 +367,8 @@ async function stats(theme) {
 }
 
 function languageShares() {
-  const entries = Object.entries(data.languages).map(([name, v]) => [name, v.size]).sort((a, b) => b[1] - a[1]);
+  const ignore = new Set((config.ignoreLanguages ?? ['Dockerfile', 'Shell', 'PowerShell', 'Batchfile', 'Makefile']).map((l) => l.toLowerCase()));
+  const entries = Object.entries(data.languages).filter(([name]) => !ignore.has(name.toLowerCase())).map(([name, v]) => [name, v.size]).sort((a, b) => b[1] - a[1]);
   const total = entries.reduce((n, e) => n + e[1], 0) || 1;
   const top = entries.slice(0, 5);
   const rest = entries.slice(5).reduce((n, e) => n + e[1], 0);
@@ -426,8 +427,11 @@ const fmt = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { 
 
 async function streak(theme) {
   const t = THEMES[theme];
-  const W = 1280, H = 300;
-  const days = data.calendar.days.slice(-371);
+  const W = 1280, H = 272;
+  // Exactly 53 week columns, ending with the current (partial) week, like GitHub's graph.
+  const all = data.calendar.days;
+  const lastDow = new Date(`${all.at(-1).date}T00:00:00Z`).getUTCDay();
+  const days = all.slice(-(52 * 7 + lastDow + 1));
   const { longest, current } = streaks(days);
   let body = cardTitle(t, 32, 44, 'contributions');
   const p = 15, s = 12, gx = 40, gy = 104;
@@ -439,8 +443,9 @@ async function streak(theme) {
     const pos = i + firstDow, wk = Math.floor(pos / 7), dow = pos % 7;
     const x = gx + wk * p, y = gy + dow * p;
     const month = new Date(`${d.date}T00:00:00Z`).getUTCMonth();
+    // Month label on the first full week of each month, skipping a partial first month.
     if (dow === 0 && month !== lastMonth) {
-      if (lastMonth !== -1 || pos < 7) body += text(x, gy - 12, new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), { size: 12, fill: t.muted });
+      if (wk > 0 && wk < 52) body += text(x, gy - 12, new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), { size: 12, fill: t.muted });
       lastMonth = month;
     }
     const lv = level(d.count);
@@ -456,14 +461,15 @@ async function streak(theme) {
     }
   }
   const px = 905;
-  const range = (st) => (st.len ? `${fmt(days[st.start].date)} - ${fmt(days[st.end].date)}` : 'no streak yet');
+  const lastActive = [...days].reverse().find((d) => d.count > 0);
+  const range = (st) => (st.len ? `${fmt(days[st.start].date)} - ${fmt(days[st.end].date)}` : lastActive ? `last active ${fmt(lastActive.date)}` : 'no contributions yet');
   const blocks = [
     [data.calendar.total.toLocaleString('en-US'), 'contributions in the last year', `${fmt(days[0].date)} - ${fmt(days.at(-1).date)}`],
     [`${current.len} ${current.len === 1 ? 'day' : 'days'}`, 'current streak', range(current)],
     [`${longest.len} ${longest.len === 1 ? 'day' : 'days'}`, 'longest streak', range(longest)],
   ];
   blocks.forEach(([big, label, sub], i) => {
-    const y = 92 + i * 66;
+    const y = 88 + i * 64;
     body += `<g class="a rise" style="${delay(1 + i * 0.35)}">${sq(px - 22, y - 16, 10, i === 2 ? accent(t) : t.sq[2], { rx: 2 })}${text(px, y - 4, big, { size: 24, weight: 700, fill: t.text })}${text(px, y + 17, label, { size: 13, fill: t.muted })}${text(px, y + 34, sub, { size: 11, fill: t.muted })}</g>`;
   });
   body += `<line x1="${px - 44}" y1="70" x2="${px - 44}" y2="${H - 30}" stroke="${t.border}"/>`;
@@ -484,9 +490,13 @@ async function project(theme, p, i) {
   const W = 630, H = 210;
   let body = '';
   body += `<g class="a fade" style="${delay(0.2)}">${icon(null, 'repo', 30, 28, 20, accent(t)).replace(LINE_ICONS.default, REPO_ICON)}</g>`;
-  const name = p.name.length > 38 ? `${p.name.slice(0, 37)}…` : p.name;
+  const name = p.name.length > 30 ? `${p.name.slice(0, 29)}…` : p.name;
   body += text(62, 44, name, { size: 19, weight: 700, fill: t.text, cls: 'a rise', style: delay(0.3) });
-  body += text(W - 30, 44, '↗', { size: 18, fill: t.muted, anchor: 'end' });
+  // Real numbers from the fetched data, only for public repos we actually found.
+  const repoKey = p.url.match(/github\.com\/[^/]+\/([^/?#]+)/)?.[1]?.toLowerCase();
+  const info = repoKey && data.repos?.[repoKey];
+  const meta = info ? `★ ${info.stars}  ·  updated ${new Date(info.pushedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '';
+  body += text(W - 30, 44, meta ? `${meta}  ↗` : '↗', { size: 13, fill: t.muted, anchor: 'end' });
   wrap(p.description, 58).slice(0, 2).forEach((line, k) => {
     body += text(32, 84 + k * 24, line, { size: 15, fill: t.muted, cls: 'a rise', style: delay(0.5 + k * 0.12) });
   });

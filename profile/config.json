@@ -121,7 +121,7 @@
     },
     {
       "name": "AITALIPortfolio",
-      "url": "https://aitali-portfolio.vercel.app",
+      "url": "https://github.com/AitAli23/AITALIPortfolio",
       "description": "My personal portfolio with 3D scenes, projects and education.",
       "language": "TypeScript",
       "tags": [
@@ -162,5 +162,12 @@
       "url": "mailto:aitalimarouane@ump.ac.ma",
       "icon": "gmail"
     }
+  ],
+  "ignoreLanguages": [
+    "Dockerfile",
+    "Shell",
+    "PowerShell",
+    "Batchfile",
+    "Makefile"
   ]
 }

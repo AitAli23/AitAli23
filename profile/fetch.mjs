@@ -37,6 +37,7 @@ query ($login: String!, $cursor: String) {
       nodes {
         name
         stargazerCount
+        pushedAt
         languages(first: 20, orderBy: { field: SIZE, direction: DESC }) {
           edges { size node { name color } }
         }
@@ -74,12 +75,32 @@ for (const repo of repos) {
   }
 }
 
+// The year view only covers the last 12 months: add up commits for every year since the account was created.
+const yearsQuery = `query ($login: String!, $from: DateTime!, $to: DateTime!) {
+  user(login: $login) { contributionsCollection(from: $from, to: $to) { totalCommitContributions restrictedContributionsCount } }
+}`;
+let allTimeCommits = 0;
+const now = new Date();
+for (let y = new Date(user.createdAt).getUTCFullYear(); y <= now.getUTCFullYear(); y++) {
+  const from = new Date(Date.UTC(y, 0, 1)).toISOString();
+  const to = y === now.getUTCFullYear() ? now.toISOString() : new Date(Date.UTC(y, 11, 31, 23, 59, 59)).toISOString();
+  const res = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'profile-cards' },
+    body: JSON.stringify({ query: yearsQuery, variables: { login: config.username, from, to } }),
+  });
+  const json = await res.json();
+  if (json.errors) throw new Error(JSON.stringify(json.errors));
+  const c = json.data.user.contributionsCollection;
+  allTimeCommits += c.totalCommitContributions + c.restrictedContributionsCount;
+}
+
 const cc = user.contributionsCollection;
 const data = {
   fetchedAt: new Date().toISOString(),
   login: user.login,
   stats: {
-    commits: cc.totalCommitContributions + cc.restrictedContributionsCount,
+    commits: allTimeCommits,
     pullRequests: user.pullRequests.totalCount,
     issues: user.issues.totalCount,
     stars: repos.reduce((n, r) => n + r.stargazerCount, 0),
@@ -87,6 +108,7 @@ const data = {
     followers: user.followers.totalCount,
   },
   languages,
+  repos: Object.fromEntries(repos.map((r) => [r.name.toLowerCase(), { stars: r.stargazerCount, pushedAt: r.pushedAt }])),
   calendar: {
     total: cc.contributionCalendar.totalContributions,
     days: cc.contributionCalendar.weeks.flatMap((w) => w.contributionDays).map((d) => ({ date: d.date, count: d.contributionCount })),

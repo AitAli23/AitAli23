@@ -2,3 +2,7 @@ node_modules/
 profile/data/
 profile/preview.html
 profile/avatar-preview*
+profile/avatar.jpg
+profile/*.jpg
+profile/*.jpeg
+profile/*.png

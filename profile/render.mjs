@@ -146,6 +146,10 @@ const KEYFRAMES = `
 @keyframes noise{0%{opacity:1}4%,86%{opacity:0}92%,100%{opacity:1}}
 @keyframes draw{0%{stroke-dashoffset:1}10%,86%{stroke-dashoffset:0}92%,100%{stroke-dashoffset:1}}
 @keyframes sweep{0%{transform:translateX(-260px);opacity:0}2%{opacity:.9}14%{transform:translateX(900px);opacity:.9}15%,100%{transform:translateX(900px);opacity:0}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes pulse{0%,100%{opacity:0}50%{opacity:.9}}
+@keyframes wave{0%,100%{opacity:0}50%{opacity:.8}}
+@keyframes scan{0%{transform:translateY(-70px);opacity:0}3%{opacity:.55}22%{transform:translateY(380px);opacity:.55}23%,100%{transform:translateY(380px);opacity:0}}
 @keyframes lit{0%{opacity:0}2%{opacity:1}86%{opacity:1}92%,100%{opacity:0}}`;
 
 async function card({ w, h, theme, body, loop = 12, label, title, usesSample = false }) {
@@ -159,9 +163,11 @@ svg{font-family:'JBM',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .a{animation-duration:${loop}s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.2,.7,.3,1);transform-box:fill-box;transform-origin:center}
 .pop{animation-name:pop}.fade{animation-name:fade}.rise{animation-name:rise}.drop{animation-name:drop;transform-origin:bottom}.flip{animation-name:flip}
 .noise{opacity:0;animation-name:noise;animation-timing-function:linear}.draw{animation-name:draw;stroke-dasharray:1;animation-timing-function:ease-in-out}
+.blink{animation:blink 1.1s steps(1) infinite}.pulse{opacity:0;animation:pulse 1.8s ease-in-out infinite}.wave{opacity:0;animation:wave 2.6s ease-in-out infinite}
+.scan{opacity:0;animation-name:scan;animation-timing-function:ease-in-out}
 .sweep{opacity:0;animation-name:sweep;animation-timing-function:ease-in-out}.lit{animation-name:lit;animation-timing-function:linear}
 ${KEYFRAMES}
-@media (prefers-reduced-motion:reduce){.a{animation:none!important}}`;
+@media (prefers-reduced-motion:reduce){.a,.blink,.pulse,.wave{animation:none!important}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">
 <title>${esc(title ?? label)}</title>
 <style>${css}</style>
@@ -171,6 +177,9 @@ ${inner}
 `;
 }
 
+// Decorative loops on top of the build animation (hidden when motion is reduced).
+const cursor = (x, y, h, fill) => `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(h * 0.55)}" height="${r2(h)}" rx="1" fill="${fill}" class="blink"/>`;
+const glow = (x, y, s, fill, d, cls = 'wave', rx = 2) => `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(s)}" height="${r2(s)}" rx="${rx}" fill="${fill}" class="${cls}" style="${delay(d)}"/>`;
 function cardTitle(t, x, y, str, d = 0) {
   return `${sq(x, y - 11, 12, accent(t), { rx: 2.5, cls: 'a pop', style: delay(d) })}${text(x + 22, y, str, { size: 15, weight: 700, fill: t.text, cls: 'a fade', style: delay(d + 0.1) })}`;
 }
@@ -209,8 +218,20 @@ const GLYPHS = {
 
 // ---------------------------------------------------------------- avatar
 
+// The photo never leaves this computer: when it is present we redraw the grid and save it to
+// avatar-grid.json (just numbers 0-6). GitHub Actions, which has no photo, reads that file.
+const gridPath = join(here, 'avatar-grid.json');
 async function avatarLevels() {
   const photo = join(here, config.photo ?? 'avatar.jpg');
+  if (!existsSync(photo)) {
+    if (!existsSync(gridPath)) throw new Error('No photo and no profile/avatar-grid.json: add your photo locally and run render once.');
+    return JSON.parse(await readFile(gridPath, 'utf8')).levels;
+  }
+  const levels = await levelsFromPhoto(photo);
+  await writeFile(gridPath, `{"size":${levels.length},"levels":[\n${levels.map((r) => `  [${r.join(',')}]`).join(',\n')}\n]}\n`);
+  return levels;
+}
+async function levelsFromPhoto(photo) {
   const engine = config.avatarEngine ?? 'blend';
   const crop = config.avatarCrop ?? { left: 950, top: 763, width: 1560, height: 1560 };
   if (engine === 'claude') return (await claudeAvatar(photo, { crop })).levels;
@@ -246,6 +267,10 @@ async function header(theme) {
     }
   }
 
+  // A soft scan line passes over the face after it has built.
+  body += `<defs><clipPath id="face"><rect x="${ox}" y="${oy}" width="${n * pitch}" height="${n * pitch}"/></clipPath><linearGradient id="sc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.glow}" stop-opacity="0"/><stop offset=".5" stop-color="${t.glow}" stop-opacity=".6"/><stop offset="1" stop-color="${t.glow}" stop-opacity="0"/></linearGradient></defs>`;
+  body += `<g clip-path="url(#face)"><rect x="${ox}" y="${oy}" width="${n * pitch}" height="60" fill="url(#sc)" class="a scan" style="${delay(4.2)};transform-box:view-box;transform-origin:0 0"/></g>`;
+
   // Name: 5x7 letters on a grid that starts as a random contribution graph.
   const name = config.headerName.toUpperCase().slice(0, 8);
   const cols = Math.max(53, name.length * 6 + 5), rows = 11;
@@ -279,7 +304,7 @@ async function header(theme) {
   body += `<g clip-path="url(#nm)"><rect x="${r2(gx - 60)}" y="${gy}" width="200" height="${rows * gp}" fill="url(#sw)" class="a sweep" style="${delay(3.3)};transform-box:view-box;transform-origin:0 0"/></g>`;
 
   const tx = gx;
-  body += text(tx, 262, `> ${config.fullName}`, { size: 17, fill: t.muted, cls: 'a rise', style: delay(2.9) });
+  body += `<g class="a rise" style="${delay(2.9)}">${text(tx, 262, `> ${config.fullName}`, { size: 17, fill: t.muted })}${cursor(tx + (config.fullName.length + 2) * 17 * CHAR_W + 4, 248, 17, accent(t))}</g>`;
   body += text(tx, 300, config.role, { size: 21, weight: 700, fill: t.text, cls: 'a rise', style: delay(3.1) });
   body += `<g class="a rise" style="${delay(3.3)}">${icon(null, 'pin', tx, 322, 18, accent(t)).replace(LINE_ICONS.default, 'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z')}${text(tx + 26, 337, config.location, { size: 17, fill: t.muted })}</g>`;
   body += `<g class="a rise" style="${delay(3.5)}">${icon('github', 'GitHub', tx, 354, 17, t.muted)}${text(tx + 26, 368, `@${config.username}`, { size: 16, fill: t.muted })}</g>`;
@@ -293,7 +318,9 @@ async function about(theme) {
   let body = '';
   // Window bar
   [t.sq[4], t.sq[3], t.sq[2]].forEach((c, i) => { body += sq(28 + i * 20, 22, 11, c, { rx: 2.5 }); });
-  body += text(100, 32, `~/${config.username} $ git log --graph --oneline`, { size: 14, fill: t.muted, cls: 'a fade', style: delay(0.1) });
+  const prompt = `~/${config.username} $ git log --graph --oneline`;
+  body += text(100, 32, prompt, { size: 14, fill: t.muted, cls: 'a fade', style: delay(0.1) });
+  body += cursor(100 + prompt.length * 14 * CHAR_W + 6, 21, 14, accent(t));
   body += `<line x1="0" y1="52" x2="${W}" y2="52" stroke="${t.border}"/>`;
   const gx = 52;
   const y0 = top, y1 = top + (items.length - 1) * rowH;
@@ -302,6 +329,7 @@ async function about(theme) {
     const y = top + i * rowH, d = 0.5 + i * 0.45;
     const hash = createHash('sha1').update(item.message).digest('hex').slice(0, 7);
     body += sq(gx - 8, y - 8, 16, i === 0 ? accent(t) : t.sq[2], { rx: 3, cls: 'a pop', style: delay(d) });
+    if (i === 0) body += `<rect x="${gx - 12}" y="${y - 12}" width="24" height="24" rx="5" fill="none" stroke="${accent(t)}" stroke-width="2" class="pulse"/>`;
     let x = 84;
     const g = [];
     g.push(text(x, y + 5.5, hash, { size: 17, fill: t.sq[theme === 'light' ? 4 : 4], weight: 700 }));
@@ -333,6 +361,7 @@ async function stack(theme) {
     body += text(x + tw / 2, y + 88, tool.name, { size: 14, fill: t.muted, anchor: 'middle' });
     // corner square, like a lit contribution cell
     body += sq(x + tw - 18, y + 8, 9, accent(t), { rx: 2 });
+    body += glow(x + tw - 18, y + 8, 9, t.glow, (i * 0.37) % 2.6);
     body += '</g>';
   });
   return card({ w: W, h: H, theme, body, loop: 12, label: `Stack: ${config.stack.map((s) => s.name).join(', ')}` });
@@ -460,6 +489,11 @@ async function streak(theme) {
       body += `<rect x="${x - 1.5}" y="${y - 1.5}" width="${s + 3}" height="${s + 3}" rx="3.5" fill="none" stroke="${theme === 'light' ? t.text : t.glow}" stroke-width="1.6" class="a lit" style="${delay(2.2 + (i - longest.start) * step)}"/>`;
     }
   }
+  // Today's square keeps breathing.
+  {
+    const pos = days.length - 1 + firstDow, x = gx + Math.floor(pos / 7) * p, y = gy + (pos % 7) * p;
+    body += `<rect x="${x - 2.5}" y="${y - 2.5}" width="${s + 5}" height="${s + 5}" rx="4" fill="none" stroke="${accent(t)}" stroke-width="1.8" class="pulse"/>`;
+  }
   const px = 905;
   const lastActive = [...days].reverse().find((d) => d.count > 0);
   const range = (st) => (st.len ? `${fmt(days[st.start].date)} - ${fmt(days[st.end].date)}` : lastActive ? `last active ${fmt(lastActive.date)}` : 'no contributions yet');
@@ -481,7 +515,10 @@ async function projectsHeading(theme) {
   const W = 1280, H = 96;
   let body = cardTitle(t, 32, 44, 'projects');
   body += text(32, 74, `$ ls ~/${config.username.toLowerCase()}/projects`, { size: 14, fill: t.muted, cls: 'a fade', style: delay(0.3) });
-  for (let i = 0; i < 40; i++) body += sq(W - 40 - (40 - i) * 15, 40, 11, t.sq[1 + ((i * 7) % 4)], { rx: 2, cls: 'a pop', style: delay(0.2 + i * 0.04) });
+  for (let i = 0; i < 40; i++) {
+    body += sq(W - 40 - (40 - i) * 15, 40, 11, t.sq[1 + ((i * 7) % 4)], { rx: 2, cls: 'a pop', style: delay(0.2 + i * 0.04) });
+    body += glow(W - 40 - (40 - i) * 15, 40, 11, t.glow, i * 0.065);
+  }
   return card({ w: W, h: H, theme, body, loop: 12, label: 'Projects' });
 }
 
@@ -511,7 +548,10 @@ async function project(theme, p, i) {
     x += w + 8;
   });
   // squares strip along the bottom edge
-  for (let k = 0; k < 20; k++) body += sq(W - 32 - (20 - k) * 12, H - 22, 8, t.sq[1 + ((k + i) % 4)], { rx: 1.6, cls: 'a pop', style: delay(0.2 + k * 0.05) });
+  for (let k = 0; k < 20; k++) {
+    body += sq(W - 32 - (20 - k) * 12, H - 22, 8, t.sq[1 + ((k + i) % 4)], { rx: 1.6, cls: 'a pop', style: delay(0.2 + k * 0.05) });
+    body += glow(W - 32 - (20 - k) * 12, H - 22, 8, t.glow, k * 0.13 + i * 0.4, 'wave', 1.6);
+  }
   return card({ w: W, h: H, theme, body, loop: 12, label: `${p.name}: ${p.description} (${p.language})` });
 }
 
@@ -522,7 +562,10 @@ async function linkButton(theme, l) {
   const custom = { LinkedIn: LINE_ICONS.LinkedIn };
   body += `<g class="a pop" style="${delay(0.2)}">${custom[l.label] ? icon(null, l.label, 28, 30, 26, t.text) : icon(l.icon, l.label, 28, 30, 26, t.text)}</g>`;
   body += text(72, 50, l.label, { size: 18, weight: 700, fill: t.text, cls: 'a rise', style: delay(0.4) });
-  for (let k = 0; k < 6; k++) body += sq(196 + k * 13, 37, 9, t.sq[1 + Math.min(3, k % 4)], { rx: 2, cls: 'a pop', style: delay(0.5 + k * 0.08) });
+  for (let k = 0; k < 6; k++) {
+    body += sq(196 + k * 13, 37, 9, t.sq[1 + Math.min(3, k % 4)], { rx: 2, cls: 'a pop', style: delay(0.5 + k * 0.08) });
+    body += glow(196 + k * 13, 37, 9, t.glow, k * 0.18);
+  }
   return card({ w: W, h: H, theme, body, loop: 10, label: `${l.label}: ${l.url.replace('mailto:', '')}` });
 }
 
@@ -540,7 +583,7 @@ async function footer(theme) {
     body += sq(40 + k * p, 76, 15, t.sq[0], { rx: 3 });
     body += sq(40 + k * p, 76, 15, t.sq[Math.min(4, 1 + Math.floor((k / n) * 4))], { rx: 3, cls: 'a pop', style: delay(1.8 + k * 0.035) });
   }
-  body += text(40, 134, 'Everything up-to-date', { size: fs, weight: 700, fill: accent(t), cls: 'a rise', style: delay(4.1) });
+  body += `<g class="a rise" style="${delay(4.1)}">${text(40, 134, 'Everything up-to-date', { size: fs, weight: 700, fill: accent(t) })}${cursor(40 + 22 * cw + 6, 119, fs, accent(t))}</g>`;
   body += text(W - 40, 134, `${config.username} · ${new Date().getUTCFullYear()}`, { size: 14, fill: t.muted, anchor: 'end', cls: 'a fade', style: delay(4.3) });
   return card({ w: W, h: H, theme, body, loop: 12, label: 'git push origin main. Everything up-to-date.' });
 }
